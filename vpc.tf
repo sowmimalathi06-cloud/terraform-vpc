@@ -1,48 +1,39 @@
-# Create VPC
+# VPC
 resource "aws_vpc" "main" {
   cidr_block           = var.vpc_cidr
   enable_dns_support   = true
   enable_dns_hostnames = true
 
-  tags = {
-    Name = "sowmiya-vpc"
-  }
+  tags = { Name = "sowmiya-vpc" }
 }
 
-# Public Subnet
+# Public subnet
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.public_subnet_cidr
   map_public_ip_on_launch = true
-  availability_zone       = "ap-south-1a"
+  availability_zone       = var.availability_zone
 
-  tags = {
-    Name = "public-subnet"
-  }
+  tags = { Name = "sowmiya-public-subnet" }
 }
 
-# Private Subnet
+# Private subnet
 resource "aws_subnet" "private" {
   vpc_id            = aws_vpc.main.id
   cidr_block        = var.private_subnet_cidr
-  availability_zone = "ap-south-1a"
+  availability_zone = var.availability_zone
 
-  tags = {
-    Name = "private-subnet"
-  }
+  tags = { Name = "sowmiya-private-subnet" }
 }
 
-# Internet Gateway
+# Internet Gateway for public subnet
 resource "aws_internet_gateway" "igw" {
   vpc_id = aws_vpc.main.id
-
-  tags = {
-    Name = "vpc-igw"
-  }
+  tags   = { Name = "sowmiya-igw" }
 }
 
-# Route Table for Public Subnet
-resource "aws_route_table" "public" {
+# Route table for public subnet -> IGW
+resource "aws_route_table" "public_rt" {
   vpc_id = aws_vpc.main.id
 
   route {
@@ -50,79 +41,47 @@ resource "aws_route_table" "public" {
     gateway_id = aws_internet_gateway.igw.id
   }
 
-  tags = {
-    Name = "public-rt"
-  }
+  tags = { Name = "sowmiya-public-rt" }
 }
 
-# Associate Route Table with Public Subnet
+# Associate public subnet to public route table
 resource "aws_route_table_association" "public_assoc" {
   subnet_id      = aws_subnet.public.id
-  route_table_id = aws_route_table.public.id
+  route_table_id = aws_route_table.public_rt.id
 }
 
-# Security Group for NAT Instance
-resource "aws_security_group" "nat_sg" {
-  vpc_id = aws_vpc.main.id
-  name   = "nat-instance-sg"
-
-  ingress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = ["0.0.0.0/0"]
-  }
-
+# Elastic IP for NAT Gateway (required)
+resource "aws_eip" "nat" {
+  domain = "vpc"
   tags = {
-    Name = "nat-instance-sg"
+    Name = "sowmiya-nat-eip"
   }
 }
 
-resource "aws_instance" "nat" {
-  ami                         = var.instance_ami
-  instance_type               = var.instance_type
-  subnet_id                   = aws_subnet.public.id
-  associate_public_ip_address  = true
-  vpc_security_group_ids       = [aws_security_group.nat_sg.id]
-  key_name                    = var.key_name
+# NAT Gateway in public subnet (managed by AWS)
+resource "aws_nat_gateway" "natgw" {
+  allocation_id = aws_eip.nat.id
+  subnet_id     = aws_subnet.public.id
+  tags = { Name = "sowmiya-natgw" }
 
-  # Enable IP forwarding and NAT
-  user_data = <<-EOF
-              #!/bin/bash
-              sysctl -w net.ipv4.ip_forward=1
-              iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
-              EOF
-
-  tags = {
-    Name = "nat-instance"
-  }
+  # ensure IGW exists before NAT is created (helps avoid race)
+  depends_on = [aws_internet_gateway.igw]
 }
 
-
-# Private Route Table (uses NAT instance)
-resource "aws_route_table" "private" {
+# Route table for private subnet -> NAT Gateway
+resource "aws_route_table" "private_rt" {
   vpc_id = aws_vpc.main.id
 
   route {
-  cidr_block           = "0.0.0.0/0"
-  network_interface_id = aws_instance.nat.primary_network_interface_id
-}
-
-
-  tags = {
-    Name = "private-rt"
+    cidr_block     = "0.0.0.0/0"
+    nat_gateway_id = aws_nat_gateway.natgw.id
   }
+
+  tags = { Name = "sowmiya-private-rt" }
 }
 
-# Associate Route Table with Private Subnet
+# Associate private subnet with private route table
 resource "aws_route_table_association" "private_assoc" {
   subnet_id      = aws_subnet.private.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private_rt.id
 }

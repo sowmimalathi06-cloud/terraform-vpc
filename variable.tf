@@ -22,19 +22,14 @@ variable "private_subnet_cidr" {
   default     = "10.0.2.0/24"
 }
 
-variable "instance_ami" {
-  description = "AMI for NAT instance"
+variable "availability_zone" {
+  description = "Availability Zone for subnets"
   type        = string
-  default     = "ami-0c50b6f7dc3701ddd" # Amazon Linux 2 (ap-south-1)
+  default     = "ap-south-1a"
 }
 
-variable "instance_type" {
-  description = "EC2 instance type for NAT"
-  type        = string
-  default     = "t2.micro"
-}
 variable "key_name" {
-  description = "Name of the existing key pair to use for EC2 instances"
+  description = "Existing EC2 key pair name (without .pem) to use for instances"
   type        = string
-  default     = "pratice"   # your key name (without .pem extension)
+  default     = "pratice"
 }
