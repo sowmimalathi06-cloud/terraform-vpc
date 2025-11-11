@@ -33,3 +33,8 @@ variable "instance_type" {
   type        = string
   default     = "t2.micro"
 }
+variable "key_name" {
+  description = "Name of the existing key pair to use for EC2 instances"
+  type        = string
+  default     = "pratice"   # your key name (without .pem extension)
+}

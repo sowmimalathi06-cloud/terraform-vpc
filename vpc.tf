@@ -85,13 +85,13 @@ resource "aws_security_group" "nat_sg" {
   }
 }
 
-# NAT Instance (without Elastic IP)
 resource "aws_instance" "nat" {
-  ami           = var.instance_ami
-  instance_type = var.instance_type
-  subnet_id     = aws_subnet.public.id
-  associate_public_ip_address = true
-  vpc_security_group_ids = [aws_security_group.nat_sg.id]
+  ami                         = var.instance_ami
+  instance_type               = var.instance_type
+  subnet_id                   = aws_subnet.public.id
+  associate_public_ip_address  = true
+  vpc_security_group_ids       = [aws_security_group.nat_sg.id]
+  key_name                    = var.key_name
 
   # Enable IP forwarding and NAT
   user_data = <<-EOF
@@ -104,6 +104,7 @@ resource "aws_instance" "nat" {
     Name = "nat-instance"
   }
 }
+
 
 # Private Route Table (uses NAT instance)
 resource "aws_route_table" "private" {
