@@ -33,3 +33,15 @@ variable "key_name" {
   type        = string
   default     = "pratice"
 }
+variable "instance_type" {
+  description = "Type of EC2 instance"
+  type        = string
+  default     = "t2.micro"
+}
+
+variable "ami_id" {
+  description = "AMI ID for EC2 instance (Ubuntu 22.04 for ap-south-1)"
+  type        = string
+  default     = "ami-0dee22c13ea7a9a67"
+}
+
